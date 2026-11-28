@@ -1,7 +1,7 @@
 import "../src/nats.ab"
 import "abla/sys/linux/net"
 
-fun main: int {
+trusted fun main: int {
     var connection = TcpConnection(-1)
     val stream = NatsStream(move(connection), "INFO {\"server_id\":\"test\"}\r\nPING\r\nMSG events 7 reply.inbox 5\r\nhello\r\nHMSG headers 8 12 16\r\nNATS/1.0\r\n\r\ndata\r\n")
     val information = stream.next(1)

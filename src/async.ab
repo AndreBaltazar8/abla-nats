@@ -23,6 +23,19 @@ import "abla/sys/linux/net"
 import "abla/sys/linux/process"
 import "./nats.ab"
 
+// Calls on the descriptor this client owns. Since ablac's descriptor capabilities (#1310, warn from 0.2.80), only trusted
+// code passes a descriptor number to abla/sys, http/async or tls/pure, or wraps one in a TcpConnection.
+private trusted fun natsAsyncClose(descriptor: int): bool = linuxTcpCloseDescriptor(descriptor)
+private trusted fun natsAsyncPlainRead(descriptor: int, var result: HttpAsyncRead): void = httpAsyncPlainRead(descriptor, result)
+private trusted fun natsAsyncSessionClient(descriptor: int, host: string, mode: int, caPath: string): TlsSession =
+    tlsSessionClient(descriptor, host, mode, caPath)
+private trusted fun natsAsyncWriteCompact(descriptor: int, output: string, offset: int): SocketWriteResult {
+    var connection = TcpConnection(descriptor)
+    val result = connection.writeCompact(output, offset)
+    connection.descriptor = -1
+    result
+}
+
 class NatsAsyncOptions(
     val servers: array<string> = ["127.0.0.1:4222"],
     val name: string = "abla",
@@ -102,7 +115,7 @@ resource class NatsAsyncClient(
             this.session = 0
         }
         if (this.descriptor >= 0) {
-            linuxTcpCloseDescriptor(this.descriptor)
+            natsAsyncClose(this.descriptor)
             this.descriptor = -1
         }
         this.resolver.close()
@@ -113,7 +126,7 @@ resource class NatsAsyncClient(
 
 fun natsAsyncClient(options: NatsAsyncOptions = NatsAsyncOptions()): NatsAsyncClient =
     NatsAsyncClient(
-        options, socketPoller(), HttpAsyncRead("", 0), natsAsyncIdle, 0, -1, tlsSessionClient(-1, "", TLS_VERIFY_NONE), 0,
+        options, socketPoller(), HttpAsyncRead("", 0), natsAsyncIdle, 0, -1, natsAsyncSessionClient(-1, "", TLS_VERIFY_NONE, ""), 0,
         false, "", false, "", 0, "", "", [], 1, [], [], false, 0, 0, 0, 0, 0,
         dnsAsyncResolver(DnsAsyncOptions(timeoutMilliseconds = options.connectTimeoutMilliseconds, nameserver = options.dnsNameserver)), 0, 0
     )
@@ -158,7 +171,7 @@ fun NatsAsyncClient.closeSocket(): void {
     }
     if (this.descriptor >= 0) {
         this.poller.unwatchDescriptor(this.descriptor)
-        linuxTcpCloseDescriptor(this.descriptor)
+        natsAsyncClose(this.descriptor)
         this.descriptor = -1
     }
     this.output = ""
@@ -250,7 +263,7 @@ fun NatsAsyncClient.connectTo(address: string, port: int): void {
 // The TLS of the connection is a TlsSession of abla/tls/pure over its non-blocking socket. An empty caPath is the system trust store; the server's name is checked
 // as a DNS name or an IP address (by subjectAltName).
 fun NatsAsyncClient.beginTls(): void {
-    val session = tlsSessionClient(this.descriptor, this.host, TLS_VERIFY_HOST, this.options.caPath)
+    val session = natsAsyncSessionClient(this.descriptor, this.host, TLS_VERIFY_HOST, this.options.caPath)
     if (!session.ok()) {
         this.fail("error", "tls setup failed")
         return
@@ -391,9 +404,7 @@ fun NatsAsyncClient.writeReady(): void {
                 writing = false
             }
         } else {
-            var connection = TcpConnection(this.descriptor)
-            val result = connection.writeCompact(this.output, this.outputOffset)
-            connection.descriptor = -1
+            val result = natsAsyncWriteCompact(this.descriptor, this.output, this.outputOffset)
             if (result.written > 0) this.outputOffset = this.outputOffset + result.written
             if (result.status == "error") {
                 if (result.errorCode == 11) this.interest(true)
@@ -419,7 +430,7 @@ fun NatsAsyncClient.readReady(): void {
             return
         }
         if (this.session != 0) this.tlsRead()
-        else httpAsyncPlainRead(this.descriptor, this.reader)
+        else natsAsyncPlainRead(this.descriptor, this.reader)
         val status = this.reader.status
         val chunk = this.reader.text
         this.reader.text = ""

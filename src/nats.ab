@@ -5,6 +5,10 @@ import "abla/sys/linux/net"
 import "abla/sys/linux/process"
 import "abla/sys/linux"
 
+// A connection that holds no descriptor. Since ablac's descriptor capabilities (#1310, warn from 0.2.80), only trusted code
+// makes a TcpConnection from a number (ablac master also has closedTcpConnection(), which v0.2.79 does not).
+private trusted fun natsClosedConnection(): TcpConnection = TcpConnection(-1)
+
 class NatsConfig(
     val host: string,
     val port: int = 4222,
@@ -249,7 +253,7 @@ fun natsClient(config: NatsConfig): NatsClient {
     val identity = natsNextClientIdentity
     natsNextClientIdentity = natsNextClientIdentity + 1
     val prefix = "_INBOX.abla.${linuxProcessId()}.$identity"
-    var connection = TcpConnection(-1)
+    var connection = natsClosedConnection()
     NatsClient(
         config, NatsStream(move(connection), ""), false, 1, 1, prefix
     )
@@ -257,7 +261,7 @@ fun natsClient(config: NatsConfig): NatsClient {
 
 fun NatsClient.disconnect(): void {
     if (this.stream.connection.descriptor >= 0) this.stream.connection.close()
-    var connection = TcpConnection(-1)
+    var connection = natsClosedConnection()
     this.stream = NatsStream(move(connection), "")
     this.ready = false
     return
