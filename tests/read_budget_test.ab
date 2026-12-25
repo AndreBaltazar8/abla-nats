@@ -70,6 +70,11 @@ trusted fun main: int {
         val connectDeadline=linuxMonotonicMilliseconds()+3000
         while(!client.isConnected() && linuxMonotonicMilliseconds()<connectDeadline) client.step(10)
         check("connected",client.isConnected())
+        // PONG can arrive before the child has built its first burst. Start
+        // timing nonblocking steps only once the flood has started.
+        val firstDeadline=linuxMonotonicMilliseconds()+3000
+        while(client.messages.size==0 && linuxMonotonicMilliseconds()<firstDeadline) client.step(10)
+        check("server started sending",client.takeMessages().size>0)
         var steps=0
         var most=0
         var total=0
