@@ -1,5 +1,6 @@
 // Core NATS protocol client for Abla Linux services.
 
+import "abla/integer"
 import "abla/json"
 import "abla/sys/linux/net"
 import "abla/sys/linux/process"
@@ -62,18 +63,8 @@ fun natsMessage(
 fun natsFailure(message: string): NatsMessage =
     natsMessage("transport", "", "", "", "", 0, message)
 
-fun natsParseInt(value: string, fallback: int = 0): int {
-    var result = 0
-    var valid = value.size > 0
-    var index = 0
-    while (valid && index < value.size) {
-        val digit = value[index] - 48
-        if (digit < 0 || digit > 9) valid = false
-        else result = result * 10 + digit
-        index = index + 1
-    }
-    if (valid) result else fallback
-}
+fun natsParseInt(value: string, fallback: int = 0): int =
+    value.parseDigits() ?? fallback
 
 fun natsWords(value: string): array<string> {
     val words: array<string> = []

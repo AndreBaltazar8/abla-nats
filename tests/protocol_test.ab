@@ -8,6 +8,9 @@ trusted fun main: int {
     val ping = stream.next(1)
     val message = stream.next(1)
     val headers = stream.next(1)
+    // A wrapping length would consume the one byte and accept this frame.
+    var closed = TcpConnection(-1)
+    val oversized = NatsStream(move(closed), "MSG events 7 18446744073709551617\r\nx\r\n")
     val connectPayload = natsClient(NatsConfig(
         "127.0.0.1", 4222, "test", "", "", "", 3000, 5000
     )).connectPayload()
@@ -24,5 +27,11 @@ trusted fun main: int {
     else if (natsSubjectValid("events.>more", true)) 11
     else if (natsSubjectValid("events..created", true)) 12
     else if (connectPayload == "null" || connectPayload == "") 13
+    else if (oversized.next(1).kind != "transport") 14
+    else if (natsParseInt("18446744073709551617", 4222) != 4222) 15
+    else if (natsParseInt("0000", -1) != 0 || natsParseInt("0001", -1) != 1) 16
+    else if (natsParseInt("+1", -1) != -1 || natsParseInt("-1", 42) != 42 ||
+        natsParseInt(" 1", -1) != -1 || natsParseInt("1 ", -1) != -1 ||
+        natsParseInt("", -1) != -1) 17
     else 0
 }
