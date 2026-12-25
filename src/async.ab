@@ -26,6 +26,9 @@ import "./nats.ab"
 // Calls on the descriptor this client owns. Since ablac's descriptor capabilities (#1310, warn from 0.2.80), only trusted
 // code passes a descriptor number to abla/sys, http/async or tls/pure, or wraps one in a TcpConnection.
 private trusted fun natsAsyncClose(descriptor: int): bool = linuxTcpCloseDescriptor(descriptor)
+// Only for the live socket returned by httpAsyncConnect when its readiness
+// event matches this client's connecting descriptor. SO_ERROR clears on read.
+private trusted fun natsAsyncConnectError(descriptor: int): int = httpAsyncSocketError(descriptor)
 private trusted fun natsAsyncPlainRead(descriptor: int, var result: HttpAsyncRead): void = httpAsyncPlainRead(descriptor, result)
 private trusted fun natsAsyncSessionClient(descriptor: int, host: string, mode: int, caPath: string): TlsSession =
     tlsSessionClient(descriptor, host, mode, caPath)
@@ -554,7 +557,7 @@ fun NatsAsyncClient.delivered(sid: int): void {
 fun NatsAsyncClient.socketReady(readable: bool, writable: bool, failed: bool): void {
     if (this.state == natsAsyncConnecting) {
         if (writable || failed) {
-            val error = httpAsyncSocketError(this.descriptor)
+            val error = natsAsyncConnectError(this.descriptor)
             if (error != 0) this.fail(if (error == 111 || error == 61) "refused" else "error", "connect failed (errno $error)")
             else if (this.secure && this.options.tlsFirst) this.beginTls()
             else {
