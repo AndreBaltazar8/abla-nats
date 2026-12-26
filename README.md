@@ -23,6 +23,9 @@ client library or sidecar.
 
 ## Import
 
+For the GitHub import, review the locked socket helpers before granting
+`abla-nats = ["trusted.native"]` under `[dependencyCompileCapabilities]` in your app’s `abla.toml`.
+
 ```abla
 import github("AndreBaltazar8/abla-nats")
 ```
