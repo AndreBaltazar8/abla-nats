@@ -70,24 +70,23 @@ trusted fun main: int {
         val connectDeadline=linuxMonotonicMilliseconds()+3000
         while(!client.isConnected() && linuxMonotonicMilliseconds()<connectDeadline) client.step(10)
         check("connected",client.isConnected())
-        // PONG can arrive before the child has built its first burst. Start
-        // timing nonblocking steps only once the flood has started.
-        val firstDeadline=linuxMonotonicMilliseconds()+3000
-        while(client.messages.size==0 && linuxMonotonicMilliseconds()<firstDeadline) client.step(10)
-        check("server started sending",client.takeMessages().size>0)
-        var steps=0
+        // The step that read PONG may also have delivered messages. Count only later steps.
+        client.takeMessages()
+        // Give the child time to send its next burst even when both processes share a busy CPU.
+        // Require messages from separate steps so draining one burst cannot pass the test.
+        var deliveries=0
         var most=0
         var total=0
-        val deadline=linuxMonotonicMilliseconds()+10000
-        while(steps<30 && linuxMonotonicMilliseconds()<deadline) {
-            client.step(0)
+        val deadline=linuxMonotonicMilliseconds()+5000
+        while((total<=30000 || deliveries<2) && linuxMonotonicMilliseconds()<deadline) {
+            client.step(10)
             val taken=client.takeMessages().size
             if(taken>most) most=taken
             total=total+taken
-            steps=steps+1
+            if(taken>0) deliveries=deliveries+1
         }
         // A message is 20 bytes on the wire; a read can pass the budget by one chunk (64 KiB), and a step makes at most two reads.
-        check("30 steps return while the server floods: $steps",steps==30)
+        check("messages arrive on separate steps: $deliveries",deliveries>=2)
         check("messages keep arriving: $total",total>30000)
         check("no step takes more than two read budgets of messages: $most",most<=2*(natsAsyncReadBudget+65536)/20+1)
     }
