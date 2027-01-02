@@ -141,10 +141,10 @@ class NatsAsyncServer(val host: string, val port: int, val tls: bool)
 fun natsAsyncParseServer(server: string): NatsAsyncServer {
     var text = server
     var tls = false
-    if (text.size >= 6 && text.slice(0, 6) == "tls://") {
+    if (text.startsWith("tls://")) {
         tls = true
         text = text.slice(6, text.size)
-    } else if (text.size >= 7 && text.slice(0, 7) == "nats://") text = text.slice(7, text.size)
+    } else if (text.startsWith("nats://")) text = text.slice(7, text.size)
     var colon = -1
     var index = 0
     while (index < text.size) {
@@ -481,10 +481,10 @@ fun NatsAsyncClient.parse(): bool {
         }
         val line = this.input.slice(at, end)
         val words = natsWords(line)
-        val operation = if (words.size > 0) words[0] else ""
+        val operation = words.first() ?? ""
         if (operation == "MSG" || operation == "HMSG") {
             val headerBytes = if (operation == "HMSG") natsParseInt(words[words.size - 2], -1) else 0
-            val totalBytes = natsParseInt(if (words.size > 0) words[words.size - 1] else "", -1)
+            val totalBytes = natsParseInt(words.last() ?? "", -1)
             val valid = if (operation == "MSG") words.size == 4 || words.size == 5
                 else words.size == 5 || words.size == 6
             if (!valid || totalBytes < 0 || headerBytes < 0 || headerBytes > totalBytes || totalBytes > 16777216) {
