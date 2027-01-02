@@ -1,3 +1,4 @@
+import "abla/text"
 // Core NATS protocol client for Abla Linux services.
 
 import "abla/integer"
@@ -192,6 +193,10 @@ fun NatsStream.line(timeoutMilliseconds: int): NatsLine {
 fun NatsStream.next(timeoutMilliseconds: int): NatsMessage {
     val line = this.line(timeoutMilliseconds)
     if (!line.valid) return natsFailure("Timed out while reading NATS protocol line")
+    if (line.text == "PING") return natsMessage("ping")
+    if (line.text == "PONG") return natsMessage("pong")
+    if (line.text == "+OK") return natsMessage("ok")
+    if (line.text.startsWith("INFO ")) return natsMessage("info", "", "", line.text)
     val words = natsWords(line.text)
     if (words.size == 0) return natsFailure("NATS sent an empty protocol line")
     if (words[0] == "PING") return natsMessage("ping")
