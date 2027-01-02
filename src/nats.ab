@@ -299,7 +299,7 @@ fun NatsClient.connect(): NatsMessage {
     var connection = tcpConnectIpv4(
         address, this.config.port, this.config.connectTimeoutMilliseconds
     )
-    if (connection.descriptor < 0) return natsFailure("Could not connect to NATS")
+    if (connection.descriptor < 0) return natsFailure("Could not connect to NATS at ${this.config.host}:${this.config.port}")
     this.stream = NatsStream(move(connection), "")
     val information = this.stream.next(this.config.readTimeoutMilliseconds)
     if (information.kind != "info") {
