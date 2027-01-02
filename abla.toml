@@ -1,3 +1,6 @@
 name = "abla-nats"
 version = "0.1.0"
+description = "Core NATS client, blocking and for event loops, without native libraries"
+license = "MPL-2.0"
+compiler = ">=0.2.96"
 entry = "src/nats.ab"
